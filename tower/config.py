@@ -39,9 +39,11 @@ RESULTS_DIR = PROJECT_DIR / "results"
 
 # The agent's chat model. Groq (free, fast) by default; Gemini still supported.
 PROVIDERS = {
-    #          default model                                    key name in env/secrets   requests/second
-    "groq":   {"model": "meta-llama/llama-4-scout-17b-16e-instruct", "key": "GROQ_API_KEY",   "rps": 0.5},
-    "gemini": {"model": "gemini-3.5-flash",                          "key": "GOOGLE_API_KEY", "rps": 0.15},
+    # Groq production models with tool calling (console.groq.com/docs/models, checked Dec 2026). Free-tier
+    # limits are per model, so the backups also add daily capacity.
+    "groq": {"model": "openai/gpt-oss-120b", "key": "GROQ_API_KEY", "rps": 0.5,
+             "fallbacks": ["llama-3.3-70b-versatile", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]},
+    "gemini": {"model": "gemini-3.5-flash", "key": "GOOGLE_API_KEY", "rps": 0.15, "fallbacks": []},
 }
 LLM_PROVIDER = os.environ.get("TOWER_LLM_PROVIDER", "groq")
 LLM_MODEL = os.environ.get("TOWER_LLM_MODEL", PROVIDERS[LLM_PROVIDER]["model"])

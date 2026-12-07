@@ -17,7 +17,7 @@ software exercise, not an operational guide.
 ```mermaid
 flowchart TD
     U[Engineer question + site ID + panel photo] --> IG[Input guardrail<br/>emergency / prohibited-action detection]
-    IG --> A[LangChain agent - Groq Llama 4 Scout or Gemini<br/>create_agent, bounded tool calls, rate-limited]
+    IG --> A[LangChain agent - Groq gpt-oss-120b + backup models, or Gemini<br/>create_agent, bounded tool calls, rate-limited]
     A -->|chooses tools| T1[search_knowledge_base]
     A --> T2[lookup_site_register]
     A --> T3[search_incident_history]
@@ -71,9 +71,11 @@ streamlit run app.py
 * The starter pack data is included in `starter_pack/Tower_Site_Workshop`. Set `TOWER_DATA_ROOT` to use another copy.
 * The first run downloads the OCR model (~95 MB), the reranker (~90 MB) and the local embedding model
   `all-MiniLM-L6-v2` (~90 MB). The FAISS index is cached in `index_cache/`.
-* **Chat model:** Groq `meta-llama/llama-4-scout-17b-16e-instruct` by default, which is free and fast and
-  supports tool calling. You can switch to **Gemini** in the sidebar (key `GOOGLE_API_KEY`). The model name is
-  editable in Model settings.
+* **Chat model:** Groq `openai/gpt-oss-120b` by default, which is free and fast and supports tool calling. If
+  it fails (model retired, daily free-tier limit reached, or overloaded), LangChain's
+  `ModelFallbackMiddleware` retries the same step on `llama-3.3-70b-versatile`, then `openai/gpt-oss-20b`,
+  then `qwen/qwen3.8-27b`. Each answer shows which model produced it. You can switch to **Gemini** in the
+  sidebar (key `GOOGLE_API_KEY`).
 * **Embeddings:** local `all-MiniLM-L6-v2` by default (free, no key). Gemini embeddings are optional and need
   `GOOGLE_API_KEY`.
 
@@ -164,7 +166,8 @@ and evidence recall.
   disagreement is reported rather than resolved.
 * **Groq as the default chat model.** Gemini free-tier calls were slow, and some timed out (504
   DEADLINE_EXCEEDED). Groq's free tier answers in seconds and supports tool calling. The provider is a
-  sidebar switch, so the same agent, tools and guardrails run on either model.
+  sidebar switch, so the same agent, tools and guardrails run on either model. Groq's free limits apply per
+  model, so the backup chain also adds daily capacity.
 * **Diagrams through the catalogue.** Reference diagrams are found through catalogue metadata and the
   **original image** is displayed. Field observations and reference diagrams stay separate in the tool
   outputs and in the UI.

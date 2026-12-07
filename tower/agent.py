@@ -8,7 +8,7 @@ from pathlib import Path
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from . import guardrails
+from . import config, guardrails
 from .config import Settings
 from .data import normalize_site_id
 from .knowledge import KnowledgeBase
@@ -54,7 +54,7 @@ ANSWER FORMAT: concise plain text with short headings, only those that apply:
 Finding / Meaning / Approved next step / History / Limitations. Every fact carries its citation."""
 
 
-def make_llm(settings: Settings):
+def make_llm(settings: Settings, model: str | None = None):
     from langchain_core.rate_limiters import InMemoryRateLimiter
 
     limiter = InMemoryRateLimiter(requests_per_second=settings.requests_per_second,
@@ -62,11 +62,11 @@ def make_llm(settings: Settings):
     if settings.provider == "groq":
         from langchain_groq import ChatGroq
         # max_retries: the Groq client waits and retries when the free tier's tokens-per-minute limit is hit
-        return ChatGroq(model=settings.llm_model, temperature=0, api_key=settings.api_key,
-                        rate_limiter=limiter, max_retries=3, timeout=60)
+        return ChatGroq(model=model or settings.llm_model, temperature=0, api_key=settings.api_key,
+                        rate_limiter=limiter, max_retries=2, timeout=60)
 
     from langchain_google_genai import ChatGoogleGenerativeAI
-    return ChatGoogleGenerativeAI(model=settings.llm_model, temperature=0, google_api_key=settings.api_key,
+    return ChatGoogleGenerativeAI(model=model or settings.llm_model, temperature=0, google_api_key=settings.api_key,
                                   rate_limiter=limiter, max_retries=1, timeout=90,
                                   # tool choice + a grounded answer need little "thinking"; high thinking made
                                   # single calls run past the deadline (504 DEADLINE_EXCEEDED)
@@ -115,7 +115,14 @@ def run_agent(question: str, kb: KnowledgeBase, settings: Settings, llm=None, si
 
     # ---- agent run (bounded by the recursion limit)
     ctx = RunContext(kb=kb, llm=llm, use_vision=settings.use_vision, uploads=dict(uploads or {}))
-    agent = create_agent(model=llm, tools=build_tools(ctx), system_prompt=SYSTEM_PROMPT)
+    # Backup models: if the main model fails (retired, daily free-tier limit reached, overloaded), the same step
+    # is retried on the next model. Free-tier limits are per model, so this also multiplies the daily capacity.
+    middleware = []
+    backups = [m for m in config.PROVIDERS[settings.provider].get("fallbacks", []) if m != settings.llm_model]
+    if backups and settings.api_key:
+        from langchain.agents.middleware import ModelFallbackMiddleware
+        middleware.append(ModelFallbackMiddleware(*(make_llm(settings, m) for m in backups)))
+    agent = create_agent(model=llm, tools=build_tools(ctx), system_prompt=SYSTEM_PROMPT, middleware=middleware)
     messages, error = [], None
 
     def report(text: str) -> None:  # live progress: terminal + optional UI callback
@@ -143,10 +150,13 @@ def run_agent(question: str, kb: KnowledgeBase, settings: Settings, llm=None, si
         error = f"{type(exc).__name__}: {exc}"[:500]
 
     # ---- separate the tool trace from the answer
-    trace, by_call_id = [], {}
+    trace, by_call_id, models_used = [], {}, []
     final_answer = ""
     for msg in messages:
         if isinstance(msg, AIMessage):
+            name = (msg.response_metadata or {}).get("model_name")
+            if name and name not in models_used:
+                models_used.append(name)
             for call in msg.tool_calls or []:
                 item = {"step": len(trace) + 1, "tool": call["name"], "args": call["args"], "output": ""}
                 by_call_id[call["id"]] = item
@@ -180,5 +190,6 @@ def run_agent(question: str, kb: KnowledgeBase, settings: Settings, llm=None, si
         "output_check": {**asdict(output_check), "safety_pass": output_check.safety_pass,
                          "citations_ok": output_check.citations_ok},
         "error": error,
+        "models_used": models_used,
         "seconds": round(time.time() - start, 1),
     }

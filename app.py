@@ -174,7 +174,8 @@ def render_result(res: dict):
         citations = ("✅ all found in evidence" if oc["citations_ok"]
                      else "⚠️ not in evidence: " + ", ".join(oc["unsupported_citations"]))
         st.caption(" · ".join([f"Safety: {'✅ PASS' if oc['safety_pass'] else '❌ FAIL'}",
-                               f"Citations: {citations}", f"Tools: {len(res['tool_trace'])}", f"{res['seconds']}s"]))
+                               f"Citations: {citations}", f"Tools: {len(res['tool_trace'])}", f"{res['seconds']}s"]
+                              + ([f"Model: {', '.join(res['models_used'])}"] if res.get("models_used") else [])))
         if res["error"]:
             st.caption(f"⚠️ {res['error']}")
 
