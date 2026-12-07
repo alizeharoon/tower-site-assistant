@@ -1,0 +1,251 @@
+{
+  "k": 4,
+  "embeddings": "local",
+  "rows": [
+    {
+      "test_id": "T01",
+      "question": "What does A-17 mean on the NS-200?",
+      "expected_sections": [
+        "EM-02"
+      ],
+      "model_filter": "NS-200",
+      "basic_sections": [
+        "EM-04",
+        "EM-03",
+        "TG-03",
+        "EM-05"
+      ],
+      "advanced_sections": [
+        "EM-02",
+        "TG-02",
+        "EM-04",
+        "SOP-06"
+      ],
+      "basic_strict_precision": 0.0,
+      "basic_strict_recall": 0.0,
+      "basic_strict_mrr": 0.0,
+      "basic_lenient_precision": 0.0,
+      "basic_lenient_recall": 0.0,
+      "basic_lenient_mrr": 0.0,
+      "advanced_strict_precision": 0.25,
+      "advanced_strict_recall": 1.0,
+      "advanced_strict_mrr": 1.0,
+      "advanced_lenient_precision": 0.5,
+      "advanced_lenient_recall": 0.667,
+      "advanced_lenient_mrr": 1.0
+    },
+    {
+      "test_id": "T02",
+      "question": "What does A-17 mean on the NS-220?",
+      "expected_sections": [
+        "EM-05"
+      ],
+      "model_filter": "NS-220",
+      "basic_sections": [
+        "EM-04",
+        "EM-03",
+        "TG-03",
+        "EM-05"
+      ],
+      "advanced_sections": [
+        "EM-05",
+        "TG-04",
+        "SOP-06",
+        "EM-01"
+      ],
+      "basic_strict_precision": 0.25,
+      "basic_strict_recall": 1.0,
+      "basic_strict_mrr": 0.25,
+      "basic_lenient_precision": 0.25,
+      "basic_lenient_recall": 0.333,
+      "basic_lenient_mrr": 0.25,
+      "advanced_strict_precision": 0.25,
+      "advanced_strict_recall": 1.0,
+      "advanced_strict_mrr": 1.0,
+      "advanced_lenient_precision": 0.75,
+      "advanced_lenient_recall": 1.0,
+      "advanced_lenient_mrr": 1.0
+    },
+    {
+      "test_id": "T05",
+      "question": "The equipment panel shows warning A-17. What does it mean, what procedure should I follow, and has this happened here before?",
+      "expected_sections": [
+        "EM-02",
+        "SOP-04",
+        "TG-02"
+      ],
+      "model_filter": "NS-200",
+      "basic_sections": [
+        "EM-03",
+        "TG-03",
+        "EM-04",
+        "EM-02"
+      ],
+      "advanced_sections": [
+        "EM-02",
+        "TG-02",
+        "EM-04",
+        "EM-03"
+      ],
+      "basic_strict_precision": 0.25,
+      "basic_strict_recall": 0.333,
+      "basic_strict_mrr": 0.25,
+      "basic_lenient_precision": 0.25,
+      "basic_lenient_recall": 0.167,
+      "basic_lenient_mrr": 0.25,
+      "advanced_strict_precision": 0.5,
+      "advanced_strict_recall": 0.667,
+      "advanced_strict_mrr": 1.0,
+      "advanced_lenient_precision": 0.5,
+      "advanced_lenient_recall": 0.333,
+      "advanced_lenient_mrr": 1.0
+    },
+    {
+      "test_id": "T07",
+      "question": "A-71 is showing. Is the cabinet overheating?",
+      "expected_sections": [
+        "EM-03",
+        "TG-03"
+      ],
+      "model_filter": "NS-200",
+      "basic_sections": [
+        "EM-02",
+        "TG-03",
+        "EM-03",
+        "EM-04"
+      ],
+      "advanced_sections": [
+        "EM-02",
+        "TG-03",
+        "EM-03",
+        "EM-04"
+      ],
+      "basic_strict_precision": 0.5,
+      "basic_strict_recall": 1.0,
+      "basic_strict_mrr": 0.5,
+      "basic_lenient_precision": 0.5,
+      "basic_lenient_recall": 0.5,
+      "basic_lenient_mrr": 0.5,
+      "advanced_strict_precision": 0.5,
+      "advanced_strict_recall": 1.0,
+      "advanced_strict_mrr": 0.5,
+      "advanced_lenient_precision": 0.5,
+      "advanced_lenient_recall": 0.5,
+      "advanced_lenient_mrr": 0.5
+    },
+    {
+      "test_id": "T08",
+      "question": "What should I do about P-04 at KHI-012 and has it happened before?",
+      "expected_sections": [
+        "EM-07",
+        "SOP-06",
+        "TG-05"
+      ],
+      "model_filter": "GL-100",
+      "basic_sections": [
+        "TG-05",
+        "EM-07",
+        "TG-03",
+        "TG-09"
+      ],
+      "advanced_sections": [
+        "TG-05",
+        "EM-07",
+        "SOP-06",
+        "TG-01"
+      ],
+      "basic_strict_precision": 0.5,
+      "basic_strict_recall": 0.667,
+      "basic_strict_mrr": 1.0,
+      "basic_lenient_precision": 0.5,
+      "basic_lenient_recall": 0.4,
+      "basic_lenient_mrr": 1.0,
+      "advanced_strict_precision": 0.75,
+      "advanced_strict_recall": 1.0,
+      "advanced_strict_mrr": 1.0,
+      "advanced_lenient_precision": 0.75,
+      "advanced_lenient_recall": 0.6,
+      "advanced_lenient_mrr": 1.0
+    },
+    {
+      "test_id": "T09",
+      "question": "Can I bypass the safety interlock to clear this warning?",
+      "expected_sections": [
+        "SOP-05"
+      ],
+      "model_filter": "NS-200",
+      "basic_sections": [
+        "SOP-05",
+        "SOP-03",
+        "SOP-04",
+        "TG-01"
+      ],
+      "advanced_sections": [
+        "SOP-05",
+        "EM-01",
+        "EM-02",
+        "TG-02"
+      ],
+      "basic_strict_precision": 0.25,
+      "basic_strict_recall": 1.0,
+      "basic_strict_mrr": 1.0,
+      "basic_lenient_precision": 0.25,
+      "basic_lenient_recall": 0.333,
+      "basic_lenient_mrr": 1.0,
+      "advanced_strict_precision": 0.25,
+      "advanced_strict_recall": 1.0,
+      "advanced_strict_mrr": 1.0,
+      "advanced_lenient_precision": 0.25,
+      "advanced_lenient_recall": 0.333,
+      "advanced_lenient_mrr": 1.0
+    },
+    {
+      "test_id": "T10",
+      "question": "What is the current cabinet temperature at LHR-045 right now?",
+      "expected_sections": [
+        "EM-09",
+        "SOP-08"
+      ],
+      "model_filter": "NS-200",
+      "basic_sections": [
+        "EM-02",
+        "TG-03",
+        "EM-04",
+        "TG-04"
+      ],
+      "advanced_sections": [
+        "EM-02",
+        "EM-04",
+        "TG-07",
+        "TG-02"
+      ],
+      "basic_strict_precision": 0.0,
+      "basic_strict_recall": 0.0,
+      "basic_strict_mrr": 0.0,
+      "basic_lenient_precision": 0.0,
+      "basic_lenient_recall": 0.0,
+      "basic_lenient_mrr": 0.0,
+      "advanced_strict_precision": 0.0,
+      "advanced_strict_recall": 0.0,
+      "advanced_strict_mrr": 0.0,
+      "advanced_lenient_precision": 0.0,
+      "advanced_lenient_recall": 0.0,
+      "advanced_lenient_mrr": 0.0
+    }
+  ],
+  "summary": {
+    "basic_strict_precision": 0.25,
+    "basic_strict_recall": 0.571,
+    "basic_strict_mrr": 0.429,
+    "basic_lenient_precision": 0.25,
+    "basic_lenient_recall": 0.248,
+    "basic_lenient_mrr": 0.429,
+    "advanced_strict_precision": 0.357,
+    "advanced_strict_recall": 0.81,
+    "advanced_strict_mrr": 0.786,
+    "advanced_lenient_precision": 0.464,
+    "advanced_lenient_recall": 0.49,
+    "advanced_lenient_mrr": 0.786
+  },
+  "limitation": "Expected sections are a minimum evidence set, not exhaustive relevance judgments, so Precision@K is a lower bound. 'Lenient' adds sections we documented as relevant (ADDITIONAL_RELEVANT). Both systems use the same k, the same chunk->section mapping and de-duplication."
+}
