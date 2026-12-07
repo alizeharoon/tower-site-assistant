@@ -37,7 +37,14 @@ INDEX_CACHE_DIR = PROJECT_DIR / "index_cache"
 UPLOAD_DIR = PROJECT_DIR / "uploads"
 RESULTS_DIR = PROJECT_DIR / "results"
 
-LLM_MODEL = os.environ.get("TOWER_LLM_MODEL", "gemini-3.5-flash")
+# The agent's chat model. Groq (free, fast) by default; Gemini still supported.
+PROVIDERS = {
+    #          default model                                    key name in env/secrets   requests/second
+    "groq":   {"model": "meta-llama/llama-4-scout-17b-16e-instruct", "key": "GROQ_API_KEY",   "rps": 0.5},
+    "gemini": {"model": "gemini-3.5-flash",                          "key": "GOOGLE_API_KEY", "rps": 0.15},
+}
+LLM_PROVIDER = os.environ.get("TOWER_LLM_PROVIDER", "groq")
+LLM_MODEL = os.environ.get("TOWER_LLM_MODEL", PROVIDERS[LLM_PROVIDER]["model"])
 DEFAULT_EMBEDDINGS = os.environ.get("TOWER_EMBEDDINGS", "local")  # "local" = free, no API quota; or "gemini"
 GEMINI_EMBED_MODEL = "models/gemini-embedding-001"
 LOCAL_EMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
@@ -53,11 +60,13 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 @dataclass
 class Settings:
     """Runtime choices, set from the Streamlit sidebar or the evaluation CLI."""
-    api_key: str = ""
+    api_key: str = ""                   # key for the chat model's provider
+    provider: str = LLM_PROVIDER        # "groq" or "gemini"
     llm_model: str = LLM_MODEL
-    embeddings: str = "gemini"          # "gemini" (API) or "local" (sentence-transformers, free)
-    use_vision: bool = True             # cross-check OCR with Gemini vision
-    requests_per_second: float = 0.15   # ~9 LLM calls per minute, safe for the free tier
+    google_api_key: str = ""            # only needed for Gemini embeddings
+    embeddings: str = DEFAULT_EMBEDDINGS  # "local" (sentence-transformers, free) or "gemini" (API)
+    use_vision: bool = False            # cross-check OCR with the chat model's vision
+    requests_per_second: float = PROVIDERS[LLM_PROVIDER]["rps"]
     max_tool_calls: int = 8             # bounded agent execution
 
     @property

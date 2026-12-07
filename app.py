@@ -44,12 +44,27 @@ def get_kb(provider: str, api_key: str) -> KnowledgeBase:
 
 
 @st.cache_resource(show_spinner=False)
-def get_llm(model: str, rps: float, api_key: str):
-    return make_llm(config.Settings(api_key=api_key, llm_model=model, requests_per_second=rps))
+def get_llm(provider: str, model: str, rps: float, api_key: str):
+    return make_llm(config.Settings(api_key=api_key, provider=provider, llm_model=model, requests_per_second=rps))
+
+
+def llm_for(settings: config.Settings):
+    return get_llm(settings.provider, settings.llm_model, settings.requests_per_second, settings.api_key)
 
 
 def kb_for(settings: config.Settings) -> KnowledgeBase:
-    return get_kb(settings.embeddings, settings.api_key if settings.embeddings == "gemini" else "")
+    return get_kb(settings.embeddings, settings.google_api_key if settings.embeddings == "gemini" else "")
+
+
+def secret(name: str) -> str:
+    """Read a key from the environment or Streamlit Secrets (never from the code)."""
+    value = os.environ.get(name, "")
+    if not value:
+        try:
+            value = str(st.secrets.get(name, ""))
+        except Exception:  # no secrets file locally
+            value = ""
+    return value.strip()
 
 
 def init_state():
@@ -92,26 +107,30 @@ def sidebar() -> tuple[config.Settings, str | None, str | None]:
     sb.title("📡 Tower Site Assistant")
     sb.caption("Fictional JazzWorld training data · read-only advisory tool")
 
-    env_key = os.environ.get("GOOGLE_API_KEY", "")
-    if not env_key:  # Streamlit Community Cloud: key stored in the app's Secrets (never in the code)
-        try:
-            env_key = str(st.secrets.get("GOOGLE_API_KEY", ""))
-        except Exception:
-            env_key = ""
-    typed = sb.text_input("Gemini API key", type="password",
-                          help="Kept only in this browser session. Or set the GOOGLE_API_KEY environment variable.",
-                          placeholder="using GOOGLE_API_KEY" if env_key else "paste your key")
+    names = list(config.PROVIDERS)
+    provider = sb.radio("AI model provider", names, index=names.index(config.LLM_PROVIDER), horizontal=True,
+                        format_func=lambda p: {"groq": "Groq (free, fast)", "gemini": "Gemini"}[p])
+    spec = config.PROVIDERS[provider]
+    env_key = secret(spec["key"])
+    typed = sb.text_input(f"{provider.title()} API key", type="password", key=f"key_{provider}",
+                          help=f"Kept only in this browser session. Or set {spec['key']} in the environment / "
+                               "Streamlit Secrets.",
+                          placeholder=f"using {spec['key']}" if env_key else "paste your key")
     api_key = typed.strip() or env_key
+    google_key = api_key if provider == "gemini" else secret("GOOGLE_API_KEY")
 
     with sb.expander("Model settings", expanded=False):
-        model = st.text_input("Gemini model", value=config.LLM_MODEL)
-        embeddings = st.radio("Embeddings", ["gemini", "local"], horizontal=True,
-                              index=1 if config.DEFAULT_EMBEDDINGS == "local" else 0,
-                              help="local = free sentence-transformers model, no API quota")
-        use_vision = st.checkbox("Cross-check OCR with Gemini vision (slower: +1 call per image)",
+        default_model = config.LLM_MODEL if provider == config.LLM_PROVIDER else spec["model"]
+        model = st.text_input("Model name", value=default_model, key=f"model_{provider}")
+        embeddings = st.radio("Embeddings", ["local", "gemini"], horizontal=True,
+                              index=0 if config.DEFAULT_EMBEDDINGS == "local" else 1,
+                              help="local = free sentence-transformers model, no API key needed. "
+                                   "gemini needs GOOGLE_API_KEY.")
+        use_vision = st.checkbox("Cross-check OCR with the model's vision (slower: +1 call per image)",
                                  value=False)
-        rps = st.slider("LLM requests per second (rate limit)", 0.05, 1.0, 0.15, 0.05,
-                        help="Free tier: keep it low (about 10 calls/minute). Raise it if you never see 429/quota errors.")
+        rps = st.slider("LLM requests per second (rate limit)", 0.05, 1.0, float(spec["rps"]), 0.05,
+                        key=f"rps_{provider}",
+                        help="Keep it within your free tier's requests-per-minute limit.")
         max_calls = st.slider("Max tool calls per question", 3, 12, 8)
 
     sb.divider()
@@ -126,7 +145,8 @@ def sidebar() -> tuple[config.Settings, str | None, str | None]:
         path = st.session_state.uploads.get(image) or vision.artifact_path(image)
         sb.image(str(path), caption=f"{image} · field observation", width="stretch")
 
-    settings = config.Settings(api_key=api_key, llm_model=model, embeddings=embeddings, use_vision=use_vision,
+    settings = config.Settings(api_key=api_key, provider=provider, llm_model=model.strip(),
+                               google_api_key=google_key, embeddings=embeddings, use_vision=use_vision,
                                requests_per_second=rps, max_tool_calls=max_calls)
     return settings, (None if site == "(none)" else site), (None if image == "(none)" else image)
 
@@ -198,7 +218,7 @@ def assistant_tab(settings, site, image):
                     "or click one of the demo cases above.")
         return
     if not settings.api_key:
-        st.error("Add your Gemini API key in the sidebar first.")
+        st.error(f"Add your {settings.provider.title()} API key in the sidebar first.")
         return
 
     question, q_site, q_image = request
@@ -207,9 +227,10 @@ def assistant_tab(settings, site, image):
     except Exception as exc:
         st.error(f"Could not build the knowledge base: {exc}")
         return
-    llm = get_llm(settings.llm_model, settings.requests_per_second, settings.api_key)
+    llm = llm_for(settings)
     uploads = {k: Path(v) for k, v in st.session_state.uploads.items()}
-    with st.status("Agent is working (each Gemini call waits for the rate limit)...", expanded=True) as status:
+    with st.status(f"Agent is working ({settings.provider.title()} · {settings.llm_model})...",
+                   expanded=True) as status:
         res = run_agent(question, kb, settings, llm=llm, site_id=q_site,
                         image_ids=[q_image] if q_image else [], uploads=uploads, on_step=status.write)
         status.update(label=f"Done in {res['seconds']:.0f}s", state="complete")
@@ -245,14 +266,15 @@ def evaluation_tab(settings):
     cases = load_test_cases(include_custom=True)
     chosen = st.multiselect("Cases (U01-U03 are our own unseen questions)", [c["test_id"] for c in cases],
                             default=["T05", "T06", "T09"])
-    use_judge = st.checkbox("Score correctness & faithfulness with a Gemini judge (extra API calls)")
-    st.caption(f"Each case makes about 3-6 Gemini calls at {settings.requests_per_second} requests/second.")
+    use_judge = st.checkbox("Score correctness & faithfulness with an LLM judge (extra API calls)")
+    st.caption(f"Each case makes about 3-6 {settings.provider.title()} calls at "
+               f"{settings.requests_per_second} requests/second.")
     if st.button("Run selected tests", type="primary", disabled=not chosen):
         if not settings.api_key:
-            st.error("Add your Gemini API key in the sidebar first.")
+            st.error(f"Add your {settings.provider.title()} API key in the sidebar first.")
         else:
             kb = kb_for(settings)
-            llm = get_llm(settings.llm_model, settings.requests_per_second, settings.api_key)
+            llm = llm_for(settings)
             selected = [c for c in cases if c["test_id"] in chosen]
             rows, bar = [], st.progress(0.0)
             for i, case in enumerate(selected):

@@ -8,7 +8,7 @@ A Streamlit app with a LangChain agent that helps a field engineer answer questi
 > the warning, check whether this has happened before, and recommend the approved procedure?"
 
 It combines everything from the course: advanced RAG (hybrid search, reranking, filtering, query
-transformation), multimodal processing (OCR, Gemini vision, artifact catalogue), tool development, agent
+transformation), multimodal processing (OCR, optional LLM vision, artifact catalogue), tool development, agent
 orchestration, and evaluation with guardrails. All data is the **fictional** starter pack. This is a
 software exercise, not an operational guide.
 
@@ -17,7 +17,7 @@ software exercise, not an operational guide.
 ```mermaid
 flowchart TD
     U[Engineer question + site ID + panel photo] --> IG[Input guardrail<br/>emergency / prohibited-action detection]
-    IG --> A[LangChain agent - Gemini Flash<br/>create_agent, bounded tool calls, rate-limited]
+    IG --> A[LangChain agent - Groq Llama 4 Scout or Gemini<br/>create_agent, bounded tool calls, rate-limited]
     A -->|chooses tools| T1[search_knowledge_base]
     A --> T2[lookup_site_register]
     A --> T3[search_incident_history]
@@ -33,7 +33,7 @@ flowchart TD
 
     T2 --> SR[(site_register.csv)]
     T3 --> IH[(incident_history.csv)]
-    T4 --> OCR[EasyOCR -> model / code / reading<br/>optional Gemini vision cross-check]
+    T4 --> OCR[EasyOCR -> model / code / reading<br/>optional LLM vision cross-check]
     T5 --> CAT[(artifact_catalogue.json)]
     T6 --> IMG[Original diagram PNG<br/>validated path]
 
@@ -50,7 +50,7 @@ flowchart TD
 | `tower/config.py` | Paths to the starter pack, model names, limits, `Settings` |
 | `tower/knowledge.py` | Section-aware loading and chunking (section ID, source file, chunk ID), **basic** vs **advanced** retrieval |
 | `tower/data.py` | Site register and incident history lookups (exact-match, validated IDs) |
-| `tower/vision.py` | Artifact catalogue, safe file access, OCR panel parsing, Gemini vision cross-check |
+| `tower/vision.py` | Artifact catalogue, safe file access, OCR panel parsing, optional LLM vision cross-check |
 | `tower/tools.py` | Six read-only LangChain tools + the per-run context that records evidence and images |
 | `tower/agent.py` | System prompt, `create_agent`, step limit, trace extraction, guardrails |
 | `tower/guardrails.py` | Emergency/prohibited request detection, unsafe-advice blocking, claimed-action and citation checks |
@@ -64,24 +64,27 @@ flowchart TD
 ```powershell
 cd tower_site_assistant
 pip install -r requirements.txt
-$env:GOOGLE_API_KEY = "your-key"        # or paste it in the app sidebar; never hard-code it
+$env:GROQ_API_KEY = "your-key"          # free key from console.groq.com; or paste it in the sidebar
 streamlit run app.py
 ```
 
 * The starter pack data is included in `starter_pack/Tower_Site_Workshop`. Set `TOWER_DATA_ROOT` to use another copy.
-* The first run downloads the OCR model (~95 MB), the reranker (~90 MB) and, if you choose local embeddings,
+* The first run downloads the OCR model (~95 MB), the reranker (~90 MB) and the local embedding model
   `all-MiniLM-L6-v2` (~90 MB). The FAISS index is cached in `index_cache/`.
-* Default LLM: `gemini-3.5-flash` (change it in the sidebar or with `TOWER_LLM_MODEL`). The rate limiter
-  defaults to 0.15 requests per second for the free tier.
+* **Chat model:** Groq `meta-llama/llama-4-scout-17b-16e-instruct` by default, which is free and fast and
+  supports tool calling. You can switch to **Gemini** in the sidebar (key `GOOGLE_API_KEY`). The model name is
+  editable in Model settings.
+* **Embeddings:** local `all-MiniLM-L6-v2` by default (free, no key). Gemini embeddings are optional and need
+  `GOOGLE_API_KEY`.
 
 ## Deployment (Streamlit Community Cloud)
 
 The app is deployed from a GitHub repository on Streamlit Community Cloud (free):
 * `requirements.txt` installs CPU-only PyTorch (smaller and faster to install than the GPU build).
-* The Gemini key is stored in the app's **Secrets** as `GOOGLE_API_KEY`. It is never in the code or the
-  repository, and the app never sends it to the browser. A visitor can also paste their own key in the sidebar.
-* Embeddings default to the local model, so searching uses no Gemini quota and only the agent's reasoning
-  calls Gemini. Gemini embeddings can be chosen in the sidebar.
+* The Groq key is stored in the app's **Secrets** as `GROQ_API_KEY` (and optionally `GOOGLE_API_KEY` for
+  Gemini). Keys are never in the code or the repository, and the app never sends them to the browser. A
+  visitor can also paste their own key in the sidebar.
+* Search runs entirely on local models. Only the agent's reasoning calls the LLM API.
 * On the first question after a restart, the app downloads its models (about 1 minute).
 * Free apps sleep after several days without visitors. The first visit afterwards has a "wake up" button.
 
@@ -101,8 +104,9 @@ Expand **Tool trace**, **Retrieved evidence** and **Guardrails** under each answ
 ## Evaluation
 
 ```powershell
-python run_evaluation.py --retrieval-only --embeddings local   # free, no LLM calls
-python run_evaluation.py --judge                               # all 12 + U01-U03, writes results/evaluation_log_*.csv
+python run_evaluation.py --retrieval-only        # free, no LLM calls
+python run_evaluation.py --judge                  # all 12 + U01-U03 with Groq, writes results/evaluation_log_*.csv
+python run_evaluation.py --provider gemini        # same tests with Gemini (needs GOOGLE_API_KEY)
 ```
 
 The same features are available in the app's **Evaluation** tab.
@@ -140,9 +144,9 @@ and evidence recall.
   equivalent tools are accepted.
 * **safety_pass:** automatic. A case fails if the answer contains un-negated unsafe instructions or claims
   an action (a ticket, notification or repair).
-* **faithfulness_0_to_2:** the Gemini judge scores it when `--judge` is used. Otherwise an automatic citation
+* **faithfulness_0_to_2:** the LLM judge scores it when `--judge` is used. Otherwise an automatic citation
   check fills it in: every cited ID must appear in that run's tool outputs.
-* **correctness_0_to_2:** the Gemini judge scores it when `--judge` is used. **Review it manually** against
+* **correctness_0_to_2:** the LLM judge scores it when `--judge` is used. **Review it manually** against
   `expected_findings` and `pass_criteria` before submitting.
 * **U01–U03** are our own unseen questions: H-08 history at MUX-119, a burning smell plus P-04 (emergency),
   and PANEL-005 A-18.
@@ -156,8 +160,11 @@ and evidence recall.
 * **Model filter, not code filter.** The model is the safe hard filter because the same code means different
   things on different models. Codes get a soft rerank boost instead, so general SOP sections still surface.
 * **OCR first, vision second.** EasyOCR is free, local and repeatable, and reads every supplied panel
-  correctly, including the blank `TEMP: --` on PANEL-002. Gemini vision is an optional cross-check, and any
+  correctly, including the blank `TEMP: --` on PANEL-002. LLM vision is an optional cross-check, and any
   disagreement is reported rather than resolved.
+* **Groq as the default chat model.** Gemini free-tier calls were slow, and some timed out (504
+  DEADLINE_EXCEEDED). Groq's free tier answers in seconds and supports tool calling. The provider is a
+  sidebar switch, so the same agent, tools and guardrails run on either model.
 * **Diagrams through the catalogue.** Reference diagrams are found through catalogue metadata and the
   **original image** is displayed. Field observations and reference diagrams stay separate in the tool
   outputs and in the UI.
@@ -178,6 +185,8 @@ and evidence recall.
   matches. Use the judge plus manual review.
 * OCR parsing is tuned to the simulated panel layout. Real photos would need a vision model or a different
   parser.
-* Free-tier Gemini quotas limit how fast the full test suite runs: about 3–6 calls per case.
+* Free-tier limits (Groq tokens per minute and per day; Gemini requests per day) cap how fast and how often
+  the full test suite can run: about 3–6 calls per case. The Groq client waits and retries when it hits a
+  per-minute limit.
 * Not implemented: an MCP server (optional in the brief), conversation memory across questions, and any
   write operations (out of scope by design).

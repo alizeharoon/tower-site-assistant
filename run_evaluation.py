@@ -4,7 +4,8 @@ Examples
   python run_evaluation.py --retrieval-only                 # basic vs advanced retrieval (no LLM calls)
   python run_evaluation.py                                  # retrieval + all 12 tests + 3 custom tests
   python run_evaluation.py --cases T05,T06,T09 --judge      # a few cases, with LLM-judge scoring
-The Gemini key is read from the GOOGLE_API_KEY environment variable.
+Keys come from environment variables: GROQ_API_KEY (default provider) or GOOGLE_API_KEY (--provider gemini,
+and for --embeddings gemini).
 """
 from __future__ import annotations
 
@@ -21,20 +22,25 @@ from tower.knowledge import KnowledgeBase
 
 def main() -> int:
     p = argparse.ArgumentParser(description="Evaluate the Tower Site Assistant")
-    p.add_argument("--embeddings", choices=["gemini", "local"], default="gemini")
+    p.add_argument("--provider", choices=list(config.PROVIDERS), default=config.LLM_PROVIDER)
+    p.add_argument("--model", default="", help="chat model name (default: the provider's default)")
+    p.add_argument("--embeddings", choices=["gemini", "local"], default=config.DEFAULT_EMBEDDINGS)
     p.add_argument("--k", type=int, default=config.TOP_K)
     p.add_argument("--retrieval-only", action="store_true")
     p.add_argument("--cases", default="", help="comma-separated test IDs (default: all)")
     p.add_argument("--no-custom", action="store_true", help="skip our own unseen cases U01-U03")
-    p.add_argument("--judge", action="store_true", help="score correctness/faithfulness with Gemini")
-    p.add_argument("--no-vision", action="store_true", help="OCR only, no Gemini vision cross-check")
-    p.add_argument("--rps", type=float, default=0.15, help="LLM requests per second")
+    p.add_argument("--judge", action="store_true", help="score correctness/faithfulness with an LLM judge")
+    p.add_argument("--vision", action="store_true", help="also cross-check OCR with the model's vision")
+    p.add_argument("--rps", type=float, default=0.0, help="LLM requests per second (default: provider's)")
     args = p.parse_args()
 
-    api_key = os.environ.get("GOOGLE_API_KEY", "")
-    settings = config.Settings(api_key=api_key, embeddings=args.embeddings, use_vision=not args.no_vision,
-                               requests_per_second=args.rps)
-    kb = KnowledgeBase(args.embeddings, api_key)
+    spec = config.PROVIDERS[args.provider]
+    api_key = os.environ.get(spec["key"], "")
+    google_key = os.environ.get("GOOGLE_API_KEY", "")
+    settings = config.Settings(api_key=api_key, provider=args.provider, llm_model=args.model or spec["model"],
+                               google_api_key=google_key, embeddings=args.embeddings, use_vision=args.vision,
+                               requests_per_second=args.rps or spec["rps"])
+    kb = KnowledgeBase(args.embeddings, google_key)
 
     print(f"== Retrieval comparison (k={args.k}, embeddings={args.embeddings})")
     comp = retrieval_comparison(kb, k=args.k)
@@ -55,7 +61,7 @@ def main() -> int:
         return 0
 
     if not api_key:
-        print("\nSet GOOGLE_API_KEY to run the agent tests.")
+        print(f"\nSet {spec['key']} to run the agent tests.")
         return 1
     llm = make_llm(settings)
     wanted = {c.strip().upper() for c in args.cases.split(",") if c.strip()}

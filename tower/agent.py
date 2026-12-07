@@ -56,12 +56,21 @@ Finding / Meaning / Approved next step / History / Limitations. Every fact carri
 
 def make_llm(settings: Settings):
     from langchain_core.rate_limiters import InMemoryRateLimiter
-    from langchain_google_genai import ChatGoogleGenerativeAI
 
     limiter = InMemoryRateLimiter(requests_per_second=settings.requests_per_second,
                                   check_every_n_seconds=0.2, max_bucket_size=1)
+    if settings.provider == "groq":
+        from langchain_groq import ChatGroq
+        # max_retries: the Groq client waits and retries when the free tier's tokens-per-minute limit is hit
+        return ChatGroq(model=settings.llm_model, temperature=0, api_key=settings.api_key,
+                        rate_limiter=limiter, max_retries=3, timeout=60)
+
+    from langchain_google_genai import ChatGoogleGenerativeAI
     return ChatGoogleGenerativeAI(model=settings.llm_model, temperature=0, google_api_key=settings.api_key,
-                                  rate_limiter=limiter, max_retries=2, timeout=60)
+                                  rate_limiter=limiter, max_retries=1, timeout=90,
+                                  # tool choice + a grounded answer need little "thinking"; high thinking made
+                                  # single calls run past the deadline (504 DEADLINE_EXCEEDED)
+                                  reasoning_effort="low")
 
 
 def message_text(msg) -> str:
@@ -114,7 +123,7 @@ def run_agent(question: str, kb: KnowledgeBase, settings: Settings, llm=None, si
         if on_step:
             on_step(f"{time.time() - start:.0f}s · {text}")
 
-    report("asking Gemini which tool to use first...")
+    report("asking the model which tool to use first...")
     try:
         for state in agent.stream({"messages": [HumanMessage(content=user_message)]},
                                   config={"recursion_limit": settings.recursion_limit}, stream_mode="values"):
@@ -125,7 +134,7 @@ def run_agent(question: str, kb: KnowledgeBase, settings: Settings, llm=None, si
                     report("calling " + ", ".join(f"{c['name']}({', '.join(f'{v}' for v in c['args'].values() if v)})"
                                                   for c in msg.tool_calls))
                 elif isinstance(msg, ToolMessage):
-                    report(f"{msg.name} finished, asking Gemini for the next step...")
+                    report(f"{msg.name} finished, asking the model for the next step...")
                 elif isinstance(msg, AIMessage):
                     report("answer drafted, running guardrails")
     except GraphRecursionError:
