@@ -1,0 +1,22 @@
+# Tested with Python 3.13.
+# CPU-only PyTorch (used by sentence-transformers and EasyOCR): much smaller than the GPU build.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
+
+streamlit==1.68.0
+pandas==3.1.2
+langchain==1.5.2
+langchain-classic==1.1.0
+langchain-community==0.4.2
+langchain-core==1.8.5
+langchain-google-genai==4.5.4
+langchain-text-splitters==1.2.0
+langgraph==1.2.25
+faiss-cpu==1.16.0
+rank-bm25==0.2.2
+sentence-transformers==6.3.0
+easyocr==1.7.2
+opencv-python-headless
+pillow
+numpy
